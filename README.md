@@ -3,11 +3,12 @@
 Ready-to-run [agentctl](https://github.com/digdir/digdir-agents/tree/main/agentctl) agents for the team developing DIS.
 
 > The `dis-dev` agent is not built yet. This README is the brief to build it from.
-> [ADR 0001](docs/adr/0001-dis-dev-agent-image.md) has the full decisions and the reasons for them.
+> [RFC 0001](rfcs/0001-dis-dev-agent-image.md) has the full design and the reasons for it. Build the agent when the RFC is
+> accepted.
 
 ## Build the agent
 
-Run the agent builder on a checkout of this repository, and point it at this README and the ADR:
+Run the agent builder on a checkout of this repository, and point it at this README and the RFC:
 
 ```sh
 agentctl claude login
@@ -48,7 +49,7 @@ Include the `nested`, `nested-build` and `worktree` variants, and have Git ignor
 
 - Clone a repository only when the task needs it, and read its `AGENTS.md` first.
 - Before pushing, run the changed component's own CI checks, then the
-  [scans](docs/adr/0001-dis-dev-agent-image.md#checks-before-pushing) that apply.
+  [scans](rfcs/0001-dis-dev-agent-image.md#checks-before-pushing) that apply.
 - Open draft pull requests. Never merge or push to `main`. Give changes to workflow files to the developer as a patch.
 - In the pull request, say what ran, what did not and why. Changes to how an operator behaves should include its kind
   tests. If the sandbox makes kind fail, report that and carry on.
