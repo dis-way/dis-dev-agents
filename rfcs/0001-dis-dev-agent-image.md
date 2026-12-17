@@ -4,7 +4,7 @@
 - RFC PR: [dis-way/dis-dev-agents#1](https://github.com/dis-way/dis-dev-agents/pull/1)
 - Github Issue: None.
 - Product/Category: Developer tooling
-- State: **REVIEW** (possible states are: **REVIEW**, **ACCEPTED** and **REJECTED**)
+- State: **ACCEPTED** (possible states are: **REVIEW**, **ACCEPTED** and **REJECTED**)
 
 # Summary
 [summary]: #summary
