@@ -1,0 +1,19 @@
+apiVersion: agents.platform/v1alpha1
+kind: AgentVariant
+extends: agent.yaml
+
+metadata:
+  name: dis-dev-worktree
+
+# Your own checkout of dis-dev-agents, the one this file is in, mounted where the agent works, so it can change its own
+# definition on your branch. To mount a checkout of another repository, such as altinn-platform, write a variant of
+# your own as the README describes.
+spec:
+  sandbox:
+    mounts:
+      - type: bind
+        source: ../../..
+        target: /home/agent/code/dis-dev-agents
+        readOnly: false
+  instructions:
+    - source: ../worktree.md

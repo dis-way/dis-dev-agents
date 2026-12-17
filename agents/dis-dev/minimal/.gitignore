@@ -1,0 +1,8 @@
+# Variants of your own, such as agent.mine.yaml, and files they add, such as platform-map.mine.md, stay out of Git.
+agent.*.yaml
+*.mine.md
+
+# The variants this directory ships.
+!agent.nested.yaml
+!agent.nested-build.yaml
+!agent.worktree.yaml
