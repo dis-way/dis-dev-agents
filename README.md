@@ -2,22 +2,31 @@
 
 Ready-to-run [agentctl](https://github.com/digdir/digdir-agents/tree/main/agentctl) agents for the team developing DIS.
 
-> The `dis-dev` agent is not built yet. This README is the brief to build it from.
-> [RFC 0001](rfcs/0001-dis-dev-agent-image.md) has the full design and the reasons for it. Build the agent when the RFC is
-> accepted.
+| Agent | What it does | Definition |
+| --- | --- | --- |
+| `dis-dev` | The team's developer agent: Go operators and services, Terraform modules, Flux and kustomize manifests, and the console UI | [`agents/dis-dev/`](agents/dis-dev/) |
 
-## Build the agent
+[RFC 0001](rfcs/0001-dis-dev-agent-image.md) has the design of `dis-dev` and the reasons for it. To use it, see
+[run the agent](#run-the-agent).
 
-Run the agent builder on a checkout of this repository, and point it at this README and the RFC:
+## Change the agent
+
+The definition is in [`agents/dis-dev/`](agents/dis-dev/). [`dis-dev-image.yml`](.github/workflows/dis-dev-image.yml)
+publishes its image to `ghcr.io/dis-way/dis-dev-agents/dis-dev-minimal` for amd64 and arm64 when the `Dockerfile`
+changes on `main`. Instructions and skills are not in the image, so a change to them reaches an agent on the next
+`agentctl apply`. A new image reaches an agent only when it is deleted and applied again.
+
+To change the definition, or bring it up to a later agentctl, run the agent builder on a checkout of this repository:
 
 ```sh
 agentctl claude login
-agentctl new .
+agentctl update .
 ```
 
 ## Brief for `agentctl new`
 
-Treat these as decided, and ask only about what is missing or turns out to be wrong.
+The agent was built from this brief. Keep it in step with the definition, so the agent builder can work from it
+again. Treat these as decided, and ask only about what is missing or turns out to be wrong.
 
 **Role.** `dis-dev` is the team's developer agent for the DIS platform: Go operators and services, Terraform modules,
 Flux and kustomize manifests, and the console UI. Put it in `agents/dis-dev/` with a `minimal` stage only, and a
@@ -29,7 +38,7 @@ workflow that publishes the image to GHCR for amd64 and arm64.
 | --- | --- |
 | Go | Go 1.27.5, kubebuilder 4.16.0, govulncheck |
 | Kubernetes | The `containers` feature (Podman), kind, kubectl, kustomize 5.8.1, dyff 1.11.2, kubeconform |
-| Terraform | Terraform 1.16.6, terraform-docs 0.22.0, tflint |
+| Terraform | Terraform 1.17.3, terraform-docs 0.22.0, tflint |
 | UI | Bun |
 | Scanning and workflows | Trivy, actionlint |
 
@@ -84,7 +93,7 @@ usual `nested` size.
 
 ## Run the agent
 
-This works once the agent is built and its image is published. You need the client ID of the team's GitHub App, and an
+This works once CI has published the image from `main`. You need the client ID of the team's GitHub App, and an
 agentctl that can sign in to it. That is any release after `0.1.0-preview.15`. Until there is one, build and install
 agentctl from source:
 
@@ -106,6 +115,10 @@ agentctl apply -f agents/dis-dev/minimal/agent.yaml --wait
 
 Sign in to GitHub as yourself. The agent reaches only what both you and the app can, and its commits and pull requests
 carry your name. The login lasts 8 hours, so run the `github login` command again when it expires.
+
+To try a change to the `Dockerfile` before CI publishes it, apply `agents/dis-dev/minimal/agent.nested-build.yaml`
+instead. It builds the image on your machine, which needs Docker, and runs at a smaller size, too small for the
+operators' checks or kind.
 
 ### Use a checkout you already have
 

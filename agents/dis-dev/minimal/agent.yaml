@@ -1,0 +1,50 @@
+apiVersion: agents.platform/v1alpha1
+kind: Agent
+metadata:
+  name: dis-dev
+spec:
+  sandbox:
+    image:
+      type: reference
+      # Published by .github/workflows/dis-dev-image.yml from agents/dis-dev/Dockerfile.
+      reference: ghcr.io/dis-way/dis-dev-agents/dis-dev-minimal:latest
+    platform:
+      os: linux
+    resources:
+      cpu: "4"
+      # The kind end-to-end tests may need more. Raise it in your own variant if they run out of memory.
+      memory: "8Gi"
+      rootFilesystem:
+        capacity: "60Gi"
+        mode: direct
+    initSystem: image
+  instructions:
+    - source: ../instructions.md
+    - source: environment.md
+    - source: ../improving.md
+  skills:
+    - source: ../skills/pre-push-checks
+  harnesses:
+    - type: claudeCode
+      auth: mediated
+      default: true
+      # Whichever login you stored, whatever its name. Name one in your variant, such as `login: work`, to keep the
+      # agent on it.
+      login: any
+    # Optional: the agent is created without Codex when the host has no Codex login. Run `agentctl codex login` and the
+    # next convergence installs it.
+    - type: codex
+      auth: mediated
+      login: any
+      optional: true
+  # GITHUB_TOKEN and Git's name and email, from
+  # `agentctl github login dis-dev --app --client-id CLIENT_ID`, with the team's GitHub App. The agent reaches only what
+  # both you and the app can, and commits as you.
+  accounts:
+    - type: github
+      login: dis-dev
+  network:
+    mode: mediated
+    allow: all
+    deny:
+      - metadata.google.internal
