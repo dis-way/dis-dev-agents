@@ -27,12 +27,13 @@ workflow that publishes the image to GHCR for amd64 and arm64.
 
 | Area | Tools |
 | --- | --- |
-| Go | Go 1.26.3, kubebuilder 4.16.0, govulncheck |
+| Go | Go 1.27.5, kubebuilder 4.16.0, govulncheck |
 | Kubernetes | The `containers` feature (Podman), kind, kubectl, kustomize 5.8.1, dyff 1.11.2, kubeconform |
 | Terraform | Terraform 1.16.6, terraform-docs 0.22.0, tflint |
 | UI | Bun |
 | Scanning and workflows | Trivy, actionlint |
 
+- Use the latest stable Go release. It builds modules that ask for an older version.
 - Pin every version and verify its checksum. Use the latest stable release where none is given, and let Renovate update
   them.
 - Set `KIND_EXPERIMENTAL_PROVIDER=podman`.
@@ -50,7 +51,8 @@ Include the `nested`, `nested-build` and `worktree` variants, and have Git ignor
 - Clone a repository only when the task needs it, and read its `AGENTS.md` first.
 - Before pushing, run the changed component's own CI checks, then the
   [scans](rfcs/0001-dis-dev-agent-image.md#checks-before-pushing) that apply.
-- Open draft pull requests. Never merge or push to `main`. Give changes to workflow files to the developer as a patch.
+- Open draft pull requests. Never merge, push to `main`, or create tags. Give changes to workflow files, and changes
+  to repositories that the app is not installed on, to the developer as a patch.
 - In the pull request, say what ran, what did not and why. Changes to how an operator behaves should include its kind
   tests. If the sandbox makes kind fail, report that and carry on.
 - There is no Azure or cluster access. Read Terraform plans from CI with `gh`.

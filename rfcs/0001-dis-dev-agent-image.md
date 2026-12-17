@@ -80,23 +80,25 @@ We selected the tools from the Makefiles, `go.mod` files and CI workflows of the
 
 The base image already has git, gh, make, jq, shellcheck, Node.js and Python.
 
-| Tool | Version on 2026-12-16 | Reason |
-|---|---|---|
-| Go | 1.26.3 | The highest version that a `go.mod` file requires |
-| kubebuilder | 4.16.0 | Scaffolded 6 of the 8 operators. The other 2 used 4.10.1 |
-| Podman | Base image feature | Builds images and runs the kind nodes |
-| kind, kubectl | Not pinned in the files that we read | The Makefiles expect that both are installed |
-| kustomize | 5.8.1 | Builds manifests outside the operators |
-| dyff | 1.11.2 | The comparison in the `gitops-manifests` check |
-| Terraform | 1.16.6 | The only exact version that we found. Includes `terraform fmt` |
-| terraform-docs | 0.22.0 | CI fails when the README of a module is out of date |
-| Bun | CI uses `latest` | All checks in `dis-console-ui` |
-| Trivy | Not pinned in the files that we read | Scans images before a push |
-| govulncheck | `latest` in the one Makefile that has it | Checks Go vulnerabilities before a push |
-| actionlint, tflint, kubeconform | New to these repositories | Advisory checks of workflows, Terraform and manifests |
+| Tool | Reason |
+|---|---|
+| Go | Builds and tests the operators and services |
+| kubebuilder | Scaffolded the operators |
+| Podman | Base image feature. Builds images and runs the kind nodes |
+| kind, kubectl | The Makefiles expect that both are installed |
+| kustomize | Builds manifests outside the operators |
+| dyff | The comparison in the `gitops-manifests` check |
+| Terraform | Formats and validates the modules |
+| terraform-docs | CI fails when the README of a module is out of date |
+| Bun | All checks in `dis-console-ui` |
+| Trivy | Scans images before a push |
+| govulncheck | Checks Go vulnerabilities before a push |
+| actionlint, tflint, kubeconform | Advisory checks of workflows, Terraform and manifests. They are new to these repositories |
 
-If the table gives no version, pin the latest stable release when you build the image.
-Each tool that the image installs must have a pinned version and a verified checksum. Renovate updates the versions.
+Versions change frequently, so this RFC does not give them. The [README](../README.md#brief-for-agentctl-new) gives the versions.
+
+- Use the latest stable release of Go. Go builds modules that require an older version, and the service images use a recent version.
+- Each tool that the image installs must have a pinned version and a verified checksum. Renovate updates the versions.
 
 ## Tools that each repository pins
 
@@ -131,7 +133,6 @@ The image build process includes a test of `make test-e2e-kind-ci` in `services/
 We record the result, but a failure does not block the image.
 The agentctl changelog shows that kind ran in a sandbox. We have not tried our own tests there.
 
-- Keep kube-proxy in iptables mode. The sandbox kernel does not have `NFT_NUMGEN`, which nftables mode uses to balance between endpoints.
 - Add missing kernel options in [libkrunfw](https://github.com/digdir/libkrunfw).
 - Make this a hard gate when the tests pass reliably.
 
@@ -148,6 +149,9 @@ Developers sign in to a GitHub App with its device flow, which [digdir-agents#65
 - Commits and pull requests have the name of the developer. GitHub does not let authors approve their own pull requests, so a teammate must review them.
 - The app can write contents and pull requests, and can read Actions and checks.
 - The app cannot change workflow files, because a changed workflow can run with CI secrets.
+- In some repositories, CI runs code from a pull request with secrets, also for a draft. Do not install the app on these repositories.
+- The agent must not create or push tags, because a tag can start a release workflow.
+- Some repositories require signed commits on `main`. agentctl cannot sign commits yet. This support is in progress.
 - The agent opens draft pull requests. It must not merge or push to `main`. Branch protection must enforce this rule.
 - agentctl does not refresh the token yet. See [digdir-agents#658](https://github.com/digdir/digdir-agents/issues/658).
 
@@ -172,17 +176,20 @@ We plan a private repository with a complete map of the platform:
 
 ## Implementation
 
-1. Install the GitHub App in both `dis-way` and `Altinn`, with the permissions above. If one of them owns the app, the app must be public.
+1. Install the GitHub App in both `dis-way` and `Altinn`, with the permissions above. If one of them owns the app, the app must be public. Install it only on repositories where CI does not give secrets to code from a pull request.
 2. Make sure that branch protection covers `main` in each repository.
 3. Build the agent from the [README](../README.md#brief-for-agentctl-new).
 4. Try the kind tests and record the result in this RFC.
-5. Use the first agentctl release after `0.1.0-preview.15`, which will include the app login. Until then, [build agentctl from source](../README.md#run-the-agent).
-6. Create the private platform map and decide who has access.
+5. When agentctl can sign commits, test it with one pull request to a repository that requires signed commits.
+6. Use the first agentctl release after `0.1.0-preview.15`, which will include the app login. Until then, [build agentctl from source](../README.md#run-the-agent).
+7. Create the private platform map and decide who has access.
 
 # Drawbacks
 [drawbacks]: #drawbacks
 
 - The network is open, so the agent can send out all data that it can read. This includes the private map and other private repositories that the developer and the app can reach.
+- The agent cannot push to a repository that does not have the app. It gives the change to the developer as a patch.
+- The app can write contents, so the agent can push tags. A tag starts a release workflow in `altinn-platform` without review. Tag protection is not possible, because release-please creates the tags. Only the instructions of the agent prevent this.
 - The first run in each service is slow, because the Makefile builds its tools.
 - Some Terraform errors appear only in a plan. The agent finds them after it opens the pull request.
 - UI changes have no screenshots, because the image has no browser.
@@ -224,6 +231,7 @@ To resolve during the implementation:
 
 - Do the kind tests pass in the sandbox, and is 8 GiB of memory sufficient?
 - When do the kind tests become a hard gate?
+- How does the agent sign commits, before the agentctl support is ready?
 - Who gets access to the private platform map?
 
 # Future possibilities
