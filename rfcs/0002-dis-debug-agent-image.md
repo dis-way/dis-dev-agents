@@ -1,7 +1,7 @@
 - Feature Name: dis_debug_agent_image
 - Title: The `dis-debug` agent and its image
 - Start Date: 2026-12-18
-- RFC PR: None yet.
+- RFC PR: [dis-way/dis-dev-agents#3](https://github.com/dis-way/dis-dev-agents/pull/3)
 - Github Issue: None.
 - Product/Category: Developer tooling
 - State: **REVIEW** (possible states are: **REVIEW**, **ACCEPTED** and **REJECTED**)
