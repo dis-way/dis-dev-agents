@@ -1,0 +1,17 @@
+apiVersion: agents.platform/v1alpha1
+kind: AgentVariant
+extends: agent.yaml
+
+metadata:
+  name: dis-debug-nested
+
+# The published image, reduced to fit inside another agent, such as the agent builder trying a change to this
+# definition. Like agent.yaml, it names no environment: extend it with GRAFANA_URL and a token to reach Grafana.
+spec:
+  sandbox:
+    resources:
+      cpu: "2"
+      memory: "3Gi"
+      rootFilesystem:
+        capacity: "16Gi"
+        mode: direct

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Claude Code's headersHelper for the Grafana MCP server: the Authorization header, from GRAFANA_TOKEN. The token is the
+# host's inert placeholder, which the host replaces with the stored Grafana token on the way to the Grafana endpoint.
+set -eu
+if [ -z "${GRAFANA_TOKEN:-}" ]; then
+    echo "GRAFANA_TOKEN is not set" >&2
+    exit 1
+fi
+jq -cn --arg token "${GRAFANA_TOKEN}" '{Authorization: ("Bearer " + $token)}'

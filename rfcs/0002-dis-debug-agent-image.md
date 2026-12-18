@@ -35,15 +35,14 @@ The expected outcome:
 # Guide-level explanation
 [guide-level-explanation]: #guide-level-explanation
 
-**Start the agent.** The developer gets a short-lived Grafana token for the environment. Then the developer starts the variant for that environment:
+**Start the agent.** The developer gets a short-lived Grafana token for the environment, and stores it on their machine, bound to the host of that environment's Grafana endpoint. Then the developer starts their own variant for that environment, which Git ignores. See [Runtime](#runtime).
 
 ```sh
+agentctl secret set dis-debug-grafana-at --hosts <at-endpoint-host>
 agentctl claude login
 agentctl github login dis-debug --app --client-id CLIENT_ID
 agentctl apply -f agents/dis-debug/minimal/agent.at.yaml --wait
 ```
-
-How the token gets to the agent is not decided yet. See [Credentials](#credentials).
 
 **Examine a problem.** The developer writes: "Requests to the storage service in AT fail since 10:00. Find out why." The agent does these steps:
 
@@ -62,7 +61,7 @@ The report contains:
 
 **Make the fix.** The agent does not make the fix. The developer makes it, or gives the report to `dis-dev` as a task.
 
-**When the token expires.** The Grafana token lasts a maximum of 8 hours. When Grafana rejects the token, the agent stops and asks the developer for a new one.
+**When the token expires.** The Grafana token lasts a maximum of 8 hours. When Grafana rejects the token, the agent stops and asks the developer for a new one. The developer runs `agentctl secret set` again, and the running agent gets the new token at once.
 
 # Reference-level explanation
 [reference-level-explanation]: #reference-level-explanation
@@ -94,6 +93,8 @@ The agent uses the [MCP server that is part of Azure Managed Grafana](https://le
 - Microsoft maintains the server, and the image does not contain it.
 - Grafana is the only access of the agent to an environment. The agent queries Azure Monitor, Prometheus and Log Analytics through the Grafana data sources.
 - Each variant contains the Grafana endpoint of one environment. One session can only query that environment.
+- Neither Claude Code nor Codex expands a variable in the URL of a server. A boot unit in the image writes the server into Claude Code's managed MCP configuration and into `/etc/codex/config.toml`, from `GRAFANA_URL`.
+- The server also has tools that write: `amgmcp_dashboard_update` and `amgmcp_alert_update`. The Viewer role refuses them. The image also blocks them in both harnesses.
 
 If the AMG server does not have the tools that we need, use [`mcp-grafana`](https://github.com/grafana/mcp-grafana) from Grafana Labs in the image.
 
@@ -107,20 +108,26 @@ If the AMG server does not have the tools that we need, use [`mcp-grafana`](http
 
 ## Credentials
 
-The token must stay on the host if possible.
-agentctl already mediates the network and the GitHub token. The target is that the host adds the `Authorization` header to the requests to the Grafana endpoint. Then the token is never in the sandbox.
+The token stays on the host. It is never in the sandbox.
 
-agentctl can possibly not do this for other hosts than GitHub. Until it can, the host mounts a read-only file with the token into the sandbox. The harness reads the token from this file.
+- The developer stores the token as an agentctl secret, `dis-debug-grafana-<env>`, bound to the host of the environment's Grafana endpoint: `agentctl secret set dis-debug-grafana-at --hosts <at-endpoint-host>`.
+- The agent's variant gives the secret to the agent as `GRAFANA_TOKEN`. The agent sees only an inert placeholder. The host replaces the placeholder with the token in requests to the hosts of the secret, and in no other requests.
+- The harnesses send `Authorization: Bearer $GRAFANA_TOKEN` to the Grafana endpoint.
+- A new token reaches a running agent when the developer stores it again. The agent does not restart.
+
+The token can still reach Grafana's own HTTP API from the sandbox, for example with `curl`. The Viewer role is therefore the control that stops writes, not the MCP tools that the image blocks.
 
 ## Network
 
 The network uses an allowlist. This is different from RFC 0001.
-The agent reads production telemetry, so we must limit where the agent can send data.
+The agent reads telemetry, so we must limit where the agent can send data.
 The image needs only a small number of hosts:
 
-- The Grafana endpoint of the environment
-- `github.com`, `api.github.com` and the hosts that `git` and `gh` use to clone
-- The hosts that the harness needs to reach the model provider
+- Azure Managed Grafana, `*.grafana.azure.com`
+- `github.com`, `*.github.com` and `*.githubusercontent.com`, which `git` and `gh` use
+- The hosts that the harnesses need to reach the model providers
+
+This repository is public, so the manifest cannot name our Grafana endpoints, and it allows every `*.grafana.azure.com` host. The token goes only to the host that it is stored for. A developer can allow only their own endpoint in their variant.
 
 `metadata.google.internal` stays denied.
 
@@ -164,12 +171,12 @@ The implementation pull request contains the text of the instructions and the sk
 | Size | 2 CPUs, 4 GiB memory and a maximum of 20 GiB disk |
 | Network | Mediated, with an allowlist. See [Network](#network) |
 | Harnesses | Claude Code by default. Codex is optional |
-| Variants | One for each environment: `agent.dev.yaml`, `agent.at.yaml` and `agent.tt.yaml`. Each one contains the Grafana endpoint of its environment |
+| Variants | One for each environment, such as `agent.at.yaml`. Each one contains the Grafana endpoint of its environment and the name of its token. The endpoints must not be in this public repository, so each developer keeps these variants on their machine, and Git ignores them. The README shows how to write one |
 | Nested agents | The image does not have `agentctl`. The builder uses `nested` variants to try the image |
 
 ## Implementation
 
-1. Find out if agentctl can add a header for a host other than GitHub, and if it can give a read-only GitHub token.
+1. ~~Find out if agentctl can add a header for a host other than GitHub, and if it can give a read-only GitHub token.~~ It can keep a token on the host for any host. It cannot give a read-only GitHub token.
 2. Add the `dis-debug-agent` service accounts with the Viewer role to the Grafana module in Terraform.
 3. Test the MCP query tools against one Grafana instance with a Viewer token. Record the result in this RFC.
 4. Write the platform map and the `investigate` skill.
@@ -217,14 +224,14 @@ If we do not do this, developers continue to collect and compare telemetry manua
 
 To resolve before we accept this RFC:
 
-- Can agentctl add the Grafana token on the host, so that the token is not in the sandbox?
-- Does the team accept the token file in the sandbox as a temporary solution?
+- ~~Can agentctl add the Grafana token on the host, so that the token is not in the sandbox?~~ Yes. A secret that agentctl stores is replaced on the host. See [Credentials](#credentials).
+- ~~Does the team accept the token file in the sandbox as a temporary solution?~~ Not needed.
 
 To resolve during the implementation:
 
 - Do the MCP query tools work with the Viewer role?
-- Can agentctl give a read-only GitHub token?
-- Which hosts does the harness need in the allowlist?
+- ~~Can agentctl give a read-only GitHub token?~~ No. The GitHub account in a manifest has no permissions to set. The instructions are the control, together with what the GitHub App may do.
+- Which hosts does the harness need in the allowlist? The manifest lists them. See [Network](#network).
 - Who makes the Grafana tokens, and how?
 
 To resolve before production:

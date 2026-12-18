@@ -1,0 +1,73 @@
+apiVersion: agents.platform/v1alpha1
+kind: Agent
+metadata:
+  name: dis-debug
+# The debug agent of RFC 0002. This manifest names no environment: the Grafana endpoints stay out of this public
+# repository. Apply it with a variant of your own per environment, such as agent.at.yaml, which Git ignores and which
+# sets GRAFANA_URL and the name of that environment's token, as the README describes.
+spec:
+  sandbox:
+    image:
+      type: reference
+      # Published by .github/workflows/dis-debug-image.yml from agents/dis-debug/Dockerfile.
+      reference: ghcr.io/dis-way/dis-dev-agents/dis-debug-minimal:latest
+    platform:
+      os: linux
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+      rootFilesystem:
+        capacity: "20Gi"
+        mode: direct
+    initSystem: image
+  instructions:
+    - source: ../instructions.md
+    - source: environment.md
+    - source: ../improving.md
+  skills:
+    - source: ../skills/investigate
+  harnesses:
+    - type: claudeCode
+      auth: mediated
+      default: true
+      # Whichever login you stored, whatever its name. Name one in your variant, such as `login: work`, to keep the
+      # agent on it.
+      login: any
+    # Optional: the agent is created without Codex when the host has no Codex login. Run `agentctl codex login` and the
+    # next convergence installs it.
+    - type: codex
+      auth: mediated
+      login: any
+      optional: true
+  # GITHUB_TOKEN and Git's name and email, from
+  # `agentctl github login dis-debug --app --client-id CLIENT_ID`, with the team's GitHub App. The agent only reads with
+  # it, as its instructions say: the token itself can do what both you and the app can.
+  accounts:
+    - type: github
+      login: dis-debug
+  # The Grafana service account token of one environment, stored on your machine with
+  # `agentctl secret set dis-debug-grafana-<env> --hosts <endpoint host>`. The agent sees only a placeholder, which the
+  # host replaces on the way to the hosts stored with the secret. Your variant names the environment's secret.
+  secrets:
+    - environment: GRAFANA_TOKEN
+      name: dis-debug-grafana
+  # Only the hosts the agent needs: GitHub, the harnesses' model providers and Azure Managed Grafana. Any Grafana
+  # endpoint is allowed, since this repository names none; to allow only yours, restate this list in your variant with
+  # your endpoint's host in place of `*.grafana.azure.com`. Changing the list takes deleting the agent and applying it
+  # again.
+  network:
+    mode: mediated
+    allow:
+      - github.com
+      - "*.github.com"
+      - "*.githubusercontent.com"
+      - api.anthropic.com
+      - claude.ai
+      - platform.claude.com
+      - chatgpt.com
+      - "*.chatgpt.com"
+      - api.openai.com
+      - auth.openai.com
+      - "*.grafana.azure.com"
+    deny:
+      - metadata.google.internal
