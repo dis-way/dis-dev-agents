@@ -6,7 +6,7 @@ metadata:
   name: dis-debug-nested
 
 # The published image, reduced to fit inside another agent, such as the agent builder trying a change to this
-# definition. Like agent.yaml, it names no environment: extend it with GRAFANA_URL and a token to reach Grafana.
+# definition. Like agent.yaml, it names no Grafana: extend it as agent.mine.yaml does to reach one.
 spec:
   sandbox:
     resources:

@@ -84,8 +84,11 @@ ContainerLogV2
 `sum by (container) (count_over_time({namespace="<ns>"} |= "error" [5m]))`.
 
 **Azure resources:** `amgmcp_query_resource_metric` for a database, Key Vault or storage account behind the service,
-`amgmcp_query_resource_health` and `amgmcp_query_resource_health_events` for Azure's own incidents and maintenance,
-`amgmcp_query_activity_log` for changes to the resources around the start, and `amgmcp_pulse_check` for a broad sweep.
+`amgmcp_query_resource_health` and `amgmcp_query_resource_health_events` for Azure's own incidents and maintenance, and
+`amgmcp_query_activity_log` for changes to the resources around the start. These may run as Grafana's own identity,
+which reads every subscription, production included: always scope them to the test environment's subscription or
+resource group, as your instructions say. Don't use `amgmcp_pulse_check` or `amgmcp_query_azure_subscriptions`, which sweep
+every subscription they can reach.
 
 When you need to see what a log line says to decide a hypothesis, read the fewest lines you can, and report what you
 learned from them, never the lines themselves.
@@ -104,7 +107,8 @@ A problem that starts at a point in time often starts with a change:
 
 Give it in the session, in this order:
 
-1. **Summary:** what is wrong, in two or three sentences, the environment and the time range.
+1. **Summary:** what is wrong, in two or three sentences, the environment and the time range, and how the queries
+   were kept to that environment.
 2. **Timeline:** times in UTC, each with what happened and how you know.
 3. **Evidence:** per finding, what it shows, the query, and a link to Grafana that opens it, such as the dashboard
    panel or an Explore link for the query. No log lines, attribute values or other personal data.

@@ -1,54 +1,52 @@
 #!/bin/sh
-# Writes the Grafana MCP server of the agent's environment, GRAFANA_URL, into Claude Code's managed MCP configuration and
-# Codex's system configuration. Neither expands a variable in a server's URL, so the URL is written as it is. The token
-# is not: Claude Code asks dis-debug-grafana-headers for it, and Codex reads GRAFANA_TOKEN, each when it connects. Its
-# value there is the host's inert placeholder, which the host replaces on the way to the hosts the secret allows.
+# Writes the Grafana MCP server of GRAFANA_URL into Claude Code's managed MCP configuration and Codex's system
+# configuration, and blocks the server's tools that write in both. Neither harness expands a variable in a server's URL,
+# so the URL is written as it is. The token is not: Claude Code asks dis-debug-grafana-headers for it, and Codex reads
+# GRAFANA_TOKEN, each when it connects. Its value there is the host's inert placeholder, which the host replaces on the
+# way to the hosts the secret allows.
 #
-# Without GRAFANA_URL, both files are removed, so the harnesses have no Grafana server, and the agent says so.
+# Without GRAFANA_URL, or with one that is not an Azure Managed Grafana endpoint, no server is written, and the agent
+# says so.
 set -eu
 
-claude=/etc/claude-code/managed-mcp.json
+claude_mcp=/etc/claude-code/managed-mcp.json
+claude_settings=/etc/claude-code/managed-settings.d/50-dis-debug.json
 codex=/etc/codex/config.toml
 
-# The tools of the AMG MCP server that change Grafana. The Viewer role refuses them too.
-write_tools='"amgmcp_dashboard_update", "amgmcp_alert_update"'
+# The tools of the AMG MCP server that change Grafana. The Viewer role refuses them too. Add a new one here.
+write_tools="amgmcp_dashboard_update amgmcp_alert_update"
+
+mkdir -p /etc/claude-code/managed-settings.d /etc/codex
+umask 022
+
+# The deny rules hold whether or not a server is written below.
+printf '%s\n' ${write_tools} \
+    | jq -R '"mcp__grafana__" + .' | jq -s '{permissions: {deny: .}}' > "${claude_settings}"
+
+no_server() {
+    echo "$1" >&2
+    rm -f "${claude_mcp}" "${codex}"
+    exit "$2"
+}
 
 url="${GRAFANA_URL:-}"
 url="${url%/}"
-case "${url}" in
-    "")
-        echo "GRAFANA_URL is not set: no Grafana MCP server" >&2
-        rm -f "${claude}" "${codex}"
-        exit 0
-        ;;
-    https://*.grafana.azure.com) ;;
-    *)
-        echo "GRAFANA_URL must be an Azure Managed Grafana endpoint, https://<name>.<region>.grafana.azure.com: ${url}" >&2
-        rm -f "${claude}" "${codex}"
-        exit 1
-        ;;
-esac
-endpoint="${url}/api/azure-mcp"
+[ -n "${url}" ] || no_server "GRAFANA_URL is not set: no Grafana MCP server" 0
+# Only the scheme and a host name of Azure Managed Grafana, <name>.<region>.grafana.azure.com, with no path, port or
+# user. This also leaves nothing in the URL to escape in JSON or TOML.
+host="${url#https://}"
+if [ "${host}" = "${url}" ] || ! printf '%s' "${host}" | grep -Eqx '[a-z0-9]([a-z0-9-]*[a-z0-9])?\.[a-z0-9]+\.grafana\.azure\.com'; then
+    no_server "GRAFANA_URL must be https://<name>.<region>.grafana.azure.com, with nothing after the host: ${url}" 1
+fi
+endpoint="https://${host}/api/azure-mcp"
 
-mkdir -p /etc/claude-code /etc/codex
-umask 022
+jq -n --arg url "${endpoint}" '{mcpServers: {grafana: {
+    type: "http", url: $url, headersHelper: "/usr/local/libexec/dis-debug-grafana-headers"}}}' > "${claude_mcp}"
 
-cat > "${claude}" <<EOF
 {
-  "mcpServers": {
-    "grafana": {
-      "type": "http",
-      "url": "${endpoint}",
-      "headersHelper": "/usr/local/libexec/dis-debug-grafana-headers"
-    }
-  }
-}
-EOF
-
-cat > "${codex}" <<EOF
-[mcp_servers.grafana]
-url = "${endpoint}"
-bearer_token_env_var = "GRAFANA_TOKEN"
-disabled_tools = [${write_tools}]
-tool_timeout_sec = 120
-EOF
+    echo '[mcp_servers.grafana]'
+    echo "url = \"${endpoint}\""
+    echo 'bearer_token_env_var = "GRAFANA_TOKEN"'
+    printf 'disabled_tools = [%s]\n' "$(printf '"%s", ' ${write_tools} | sed 's/, $//')"
+    echo 'tool_timeout_sec = 120'
+} > "${codex}"

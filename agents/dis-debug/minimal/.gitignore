@@ -1,4 +1,4 @@
-# Variants of your own, such as agent.at.yaml with an environment's Grafana endpoint, and files they add, such as
+# Variants of your own, such as agent.mine.yaml with the Grafana endpoint, and files they add, such as
 # platform-map.mine.md, stay out of Git. This repository is public.
 agent.*.yaml
 *.mine.md

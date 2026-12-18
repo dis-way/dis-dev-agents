@@ -25,12 +25,11 @@ RUN case "${TARGETARCH}" in \
     && yq --version
 
 # At boot, dis-debug-grafana-mcp.service writes the Grafana MCP server into Claude Code's managed MCP configuration and
-# Codex's system configuration, from the GRAFANA_URL the agent's variant sets, since neither expands a variable in a
-# server's URL. Both block the server's two tools that write to Grafana.
+# Codex's system configuration, from the GRAFANA_URL the developer's variant sets, since neither expands a variable in a
+# server's URL. It blocks the server's tools that write to Grafana in both, from one list in the script.
 COPY rootfs/ /
 RUN chmod 755 /usr/local/libexec/dis-debug-grafana-mcp /usr/local/libexec/dis-debug-grafana-headers \
     && chmod 644 /etc/systemd/system/dis-debug-grafana-mcp.service \
-        /etc/claude-code/managed-settings.d/50-dis-debug.json \
     && systemctl enable dis-debug-grafana-mcp.service
 
 RUN agent-image-check

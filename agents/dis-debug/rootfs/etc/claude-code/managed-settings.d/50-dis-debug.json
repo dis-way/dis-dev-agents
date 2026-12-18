@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "deny": [
-      "mcp__grafana__amgmcp_dashboard_update",
-      "mcp__grafana__amgmcp_alert_update"
-    ]
-  }
-}

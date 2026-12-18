@@ -6,6 +6,6 @@
   for Claude Code and `/etc/codex/config.toml` for Codex. `GRAFANA_TOKEN` holds only a placeholder, which the host
   replaces on the way to the Grafana endpoint: printing it shows nothing secret, and it works nowhere else. When the
   server is missing, `systemctl status dis-debug-grafana-mcp` says why.
-- **Network:** an allowlist of GitHub, the model providers and `*.grafana.azure.com`. A package registry or any other
-  host is refused.
+- **Network:** an allowlist of GitHub, the model providers and the DIS Grafana. A package registry or any other host is
+  refused.
 - **Disk:** keep clones shallow when you need no history, such as `git clone --depth 1`.
