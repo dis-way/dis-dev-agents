@@ -1,0 +1,13 @@
+[Unit]
+Description=Point Claude Code and Codex at the Grafana MCP server of GRAFANA_URL
+Before=multi-user.target
+
+[Service]
+# GRAFANA_URL comes from the developer's variant, as the environment of the sandbox, which systemd starts with.
+Type=oneshot
+RemainAfterExit=yes
+PassEnvironment=GRAFANA_URL
+ExecStart=/usr/local/libexec/dis-debug-grafana-mcp
+
+[Install]
+WantedBy=multi-user.target
