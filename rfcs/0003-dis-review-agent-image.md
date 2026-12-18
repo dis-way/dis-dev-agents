@@ -1,7 +1,7 @@
 - Feature Name: dis_review_agent_image
 - Title: The `dis-review` agent and its image
 - Start Date: 2026-12-18
-- RFC PR: TBD
+- RFC PR: [dis-way/dis-dev-agents#4](https://github.com/dis-way/dis-dev-agents/pull/4)
 - Github Issue: None.
 - Product/Category: Developer tooling
 - State: **REVIEW** (possible states are: **REVIEW**, **ACCEPTED** and **REJECTED**)
