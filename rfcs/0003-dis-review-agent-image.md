@@ -1,0 +1,246 @@
+- Feature Name: dis_review_agent_image
+- Title: The `dis-review` agent and its image
+- Start Date: 2026-12-18
+- RFC PR: TBD
+- Github Issue: None.
+- Product/Category: Developer tooling
+- State: **REVIEW** (possible states are: **REVIEW**, **ACCEPTED** and **REJECTED**)
+
+# Summary
+[summary]: #summary
+
+We add a third agent, `dis-review`, for the team that develops DIS.
+A developer uses it to review pull requests in the DIS repositories.
+The agent reads the change, the linked issue or RFC, and the results of the CI runs. It does not build or test code.
+It writes its findings as a pending GitHub review. The developer edits the review and submits it.
+The agent cannot push, approve a pull request or request changes.
+This RFC specifies the image, the GitHub access of the agent, and what a review contains.
+
+# Motivation
+[motivation]: #motivation
+
+[RFC 0001](0001-dis-dev-agent-image.md) gave us `dis-dev`, which opens draft pull requests.
+Every change still needs a review by a teammate, and the number of pull requests grows.
+A task often changes more than one repository, so a reviewer must read several pull requests together.
+
+We want an agent that prepares a review, so that the teammate starts from a list of findings and not from an empty page.
+
+The expected outcome:
+
+- A developer can ask the agent to review one or more pull requests.
+- The agent finds correctness bugs, breaks of the repository rules, gaps against the issue or RFC, and security risks.
+- The agent puts its findings as inline comments in a pending review. A person decides what to publish.
+- CI stays the control for tests, lint and formatting. The agent reports what CI found, but does not do the work of CI again.
+- The agent cannot change code, approve a pull request or merge it.
+
+# Guide-level explanation
+[guide-level-explanation]: #guide-level-explanation
+
+**Start the agent.** The developer signs in to GitHub through the review App and starts the agent:
+
+```sh
+agentctl claude login
+agentctl github login dis-review --app --client-id REVIEW_APP_CLIENT_ID
+agentctl apply -f agents/dis-review/minimal/agent.yaml --wait
+```
+
+**Review a pull request.** The developer writes: "Review Altinn/altinn-platform#1234." The agent does these steps:
+
+1. It reads the pull request, the linked issue or RFC, and the earlier review comments.
+2. It clones the repository read-only, and reads the `AGENTS.md` of the repository and of the changed component.
+3. It reads the CI runs of the pull request with `gh run view --log`, and finds the runs that failed.
+4. It reads the diff in the context of the code around it.
+5. It checks each finding against the code before it keeps it.
+6. It creates a pending review with inline comments, and gives a short summary in the session.
+
+**Review a change in more than one repository.** The developer gives the agent more than one pull request, such as a module in `terraform-azurerm-dis-modules` and its use in `altinn-platform`.
+The agent reviews them as one change, and checks that they fit together. It creates one pending review on each pull request.
+
+**Submit the review.** The developer opens the pull request on GitHub, edits or deletes the comments, and submits the review.
+Only the developer can submit it, because GitHub shows a pending review only to the user that created it.
+
+**Review again.** When the author pushes new commits, the developer starts a new session and asks for a new review.
+The agent reads the earlier comments, and does not repeat comments that are resolved.
+
+**Review a local change.** The developer can also give the agent a branch or a diff in the session, without a pull request. Then the agent gives its findings in the session only.
+
+# Reference-level explanation
+[reference-level-explanation]: #reference-level-explanation
+
+## A separate agent and a small image
+
+- `dis-review` is a separate agent definition in `agents/dis-review/`. It is not a variant of `dis-dev`.
+- `dis-dev` can push. A review agent must not push, so the two definitions must stay separate.
+- The image uses the headless `ghcr.io/digdir/agentctl-base` image with a `minimal` stage only.
+- CI publishes the image to `ghcr.io/dis-way/dis-dev-agents/dis-review-minimal` for amd64 and arm64.
+- The image has its own workflow, `.github/workflows/dis-review-image.yml`. The GitHub App cannot change workflow files, so the agent gives this workflow to a developer as a patch.
+
+## Tools
+
+The base image already has git, gh, make, jq, Node.js and Python.
+
+| Tool | Reason |
+|---|---|
+| yq | Reads the manifests in the GitOps repositories and the YAML in workflows |
+
+The image does not contain Go, Terraform, kind, Podman, kubectl or linters.
+The agent does not build, test or lint code. CI does this, and its results are on the pull request.
+
+## What a review covers
+
+| Area | What the agent looks for |
+|---|---|
+| Correctness | Bugs in the diff: wrong logic, missing error handling, races, broken reconcile loops, wrong Terraform references |
+| Repository rules | Breaks of the `AGENTS.md` of the repository and of the component, and of the conventions in the code around the change |
+| Issue or RFC | Differences between the change and what the linked issue or RFC asks for |
+| Security | Secrets in the change, wider RBAC, Terraform that opens network or identity access, wider `permissions` in workflows |
+| CI status | A summary of the failed runs, with links. The agent does not repeat each lint or format error that CI already shows |
+
+The agent does not comment on style or formatting. CI enforces these.
+
+## The review
+
+- Each inline comment has a severity and a failure scenario of one line:
+  - `blocking`: the change is wrong or not safe, and must change before the merge.
+  - `should`: the change works, but has a problem that the author should fix.
+  - `question`: the agent is not sure, and asks the author.
+- The body of the pending review lists the findings, the CI status, and what the agent did not check.
+- The agent only creates pending reviews. It never submits a review, approves a pull request, or requests changes.
+
+## GitHub access
+
+- A new GitHub App, the review App, is used for `dis-review`. It is not the App of `dis-dev`.
+- The App is installed on the `dis-way` organization and on `Altinn/altinn-platform`.
+- The App has these permissions:
+
+  | Permission | Access |
+  |---|---|
+  | Metadata | Read |
+  | Contents | Read |
+  | Pull requests | Read and write |
+  | Issues | Read |
+  | Actions | Read |
+
+- The developer signs in with the device flow of the App. The token acts as the developer, but has only the permissions of the App.
+  So the pending review belongs to the developer, and the developer can submit it.
+- The token lasts 8 hours. When GitHub rejects the token, the agent stops and asks the developer to sign in again.
+
+The instructions also limit what the agent does with GitHub. This is a second control, if someone starts the agent with the wrong credentials, such as the App of `dis-dev`. The agent must not:
+
+- Push, or create or delete branches or tags.
+- Open, close or merge pull requests, or open issues.
+- Submit a review, approve a pull request, or request changes.
+- Write comments outside a pending review.
+- Change labels, assignees or reviewers.
+
+The agent may only use these write commands:
+
+```sh
+# Create a pending review with inline comments. Leave out "event" so the review stays pending.
+gh api repos/OWNER/REPO/pulls/NUMBER/reviews \
+  --method POST \
+  --input review.json
+
+# Delete the pending review, to make it again with changes, or if the developer asks.
+gh api repos/OWNER/REPO/pulls/NUMBER/reviews/REVIEW_ID --method DELETE
+```
+
+`review.json` contains `commit_id`, `body` and `comments`, with `path`, `line` and `side` for each comment.
+To change a pending review, the agent deletes it and makes it again.
+
+The implementation pull request contains the final commands in the `review` skill.
+
+## Untrusted content
+
+A pull request can contain text that tries to give instructions to the agent.
+In this version a developer starts each review by hand, and chooses the pull request, so the agent does not filter pull requests by author.
+The agent does not run code from the pull request, so the risk is limited to the text of the review.
+When we add triggers, such as a label or a comment, the trigger controls which pull requests get a review. The agent does not.
+
+## Network
+
+The network is mediated and open, as in RFC 0001. `metadata.google.internal` stays denied.
+The agent does not read production data, so it does not need the allowlist of [RFC 0002](0002-dis-debug-agent-image.md).
+With open access, the agent can read upstream documentation and release notes, for example when it reviews a Renovate update.
+
+## Instructions and skills
+
+| File | Content |
+|---|---|
+| `instructions.md` | The repositories, the rules in this RFC, and the GitHub commands that the agent may use |
+| `skills/review/SKILL.md` | The review loop: collect the pull requests, the linked issues and RFCs, the `AGENTS.md` files and the CI runs. Read the diff in context. Check each finding against the code. Write the pending review |
+
+The implementation pull request contains the text of the instructions and the skill.
+
+## Runtime
+
+| Setting | Value |
+|---|---|
+| Size | 2 CPUs, 4 GiB memory and a maximum of 20 GiB disk |
+| Network | Mediated, open except `metadata.google.internal` |
+| Harnesses | Claude Code by default. Codex is optional |
+| Secrets | The GitHub login `dis-review` through the review App. No other secrets |
+| Variants | `agent.yaml`, and `nested` and `nested-build` variants to try the image |
+| Clones | Nothing at boot |
+
+## Implementation
+
+1. An organization owner makes the review App with the permissions above, and installs it on `dis-way` and on `Altinn/altinn-platform`.
+2. Write the instructions and the `review` skill, with the GitHub commands.
+3. Add the agent definition and the variants, and add the brief to the [README](../README.md).
+4. Give the image workflow to a developer as a patch.
+5. Try the agent on some merged pull requests, and compare its findings with the reviews of the team.
+
+# Drawbacks
+[drawbacks]: #drawbacks
+
+- The team must maintain one more image, one more workflow and one more GitHub App.
+- The agent does not run the code, so it cannot confirm a bug with a test. It can be wrong, and a person must check each comment.
+- A review from the agent can make a reviewer read less carefully.
+- If CI does not check something, such as a missing test, the agent does not find out by running it.
+- The content of the pull request goes to the model provider. The repositories are public, but this is also true for pull requests in private repositories.
+
+# Rationale and alternatives
+[rationale-and-alternatives]: #rationale-and-alternatives
+
+A pending review puts the findings in the correct place on the pull request, and a person still decides what to publish.
+CI already runs the tests, lint and format checks, so a small image that only reads is enough, and it starts fast.
+
+| Alternative | Why we did not select it |
+|---|---|
+| A variant of `dis-dev` | `dis-dev` can push. A review agent must have less access, so it needs its own definition |
+| Run the checks and tests in the agent | It needs the full toolchain in the image, and it does the work of CI again. CI is the control for these failures |
+| Submit the comments directly | A person must decide what is published in the name of the team |
+| A report in the session only | The developer must copy each finding to the correct line by hand |
+| The App posts as its own bot | Only the user that created a pending review can submit it. A bot review must be published at once, without a person |
+| Use the App of `dis-dev` | Its token can push. The review App limits the agent to read and pull requests, and the instructions are a second control |
+| Start a review from a pull request event | It needs more decisions about trust and cost. We start with interactive use |
+| Filter pull requests by author in the agent | The person or the trigger that starts the review chooses the pull request. The agent only reviews |
+
+# Prior art
+[prior-art]: #prior-art
+
+- [RFC 0001](0001-dis-dev-agent-image.md) specifies `dis-dev`. This RFC uses the same structure, base image, harnesses and GitHub App device flow.
+- [RFC 0002](0002-dis-debug-agent-image.md) specifies `dis-debug`, an agent that only reads, with a small image.
+- GitHub documents [pending reviews in the REST API](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request). A review without `event` stays pending.
+
+# Unresolved questions
+[unresolved-questions]: #unresolved-questions
+
+To resolve before we accept this RFC:
+
+- Who makes the review App, and in which organization does it live?
+
+To resolve during the implementation:
+
+- What is the client ID of the review App?
+- Does the App need more permissions, such as Checks, to read all CI results?
+- Do the `gh` commands for pending reviews work with the token of the App?
+
+# Future possibilities
+[future-possibilities]: #future-possibilities
+
+- Start a review from a label or a `/review` comment on a pull request. The trigger controls which pull requests get a review, for example only pull requests from team members and not from forks.
+- Use a different harness or model for the review than for the change. For example, Codex reviews a pull request from `dis-dev`.
+- Review each draft pull request from `dis-dev` automatically, before a person reviews it.
+- Measure how many comments from the agent the developers keep, and use the result to improve the skill.
