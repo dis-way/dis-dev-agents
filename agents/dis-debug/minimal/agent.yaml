@@ -1,0 +1,109 @@
+apiVersion: agents.platform/v1alpha1
+kind: Agent
+metadata:
+  name: dis-debug
+# The debug agent of RFC 0002. This manifest names no Grafana: the endpoint stays out of this public repository. Apply
+# it with a variant of your own, agent.mine.yaml, which Git ignores, and which sets GRAFANA_URL and adds the endpoint's
+# host to the network, as the README describes.
+spec:
+  sandbox:
+    image:
+      type: reference
+      # Published by .github/workflows/dis-debug-image.yml from agents/dis-debug/Dockerfile.
+      reference: ghcr.io/dis-way/dis-dev-agents/dis-debug-minimal:latest
+    platform:
+      os: linux
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+      rootFilesystem:
+        capacity: "20Gi"
+        mode: direct
+    initSystem: image
+  instructions:
+    - source: ../instructions.md
+    - source: environment.md
+    - source: ../improving.md
+  skills:
+    - source: ../skills/investigate
+  harnesses:
+    - type: claudeCode
+      auth: mediated
+      default: true
+      # Whichever login you stored, whatever its name. Name one in your variant, such as `login: work`, to keep the
+      # agent on it.
+      login: any
+    # Optional: the agent is created without Codex when the host has no Codex login. Run `agentctl codex login` and the
+    # next convergence installs it.
+    - type: codex
+      auth: mediated
+      login: any
+      optional: true
+  # GITHUB_TOKEN and Git's name and email, from `agentctl github login dis-debug --app --client-id CLIENT_ID`, with the
+  # dis-debug GitHub App, which may only read Contents, Issues, Pull requests and Actions. Never sign in with the
+  # dis-dev App: its token can push, and the allowlist reaches github.com.
+  accounts:
+    - type: github
+      login: dis-debug
+  # The token of the dis-debug-agent service account in the DIS Grafana, stored on your machine with
+  # `agentctl secret set dis-debug-grafana --hosts <endpoint host>`. The agent sees only a placeholder, which the host
+  # replaces on the way to the hosts stored with the secret.
+  secrets:
+    - environment: GRAFANA_TOKEN
+      name: dis-debug-grafana
+  # Only the hosts a debug session needs, as RFC 0002's Network section explains, and none where anyone can run a server
+  # that logs what it receives, so the agent cannot send telemetry out. Your variant restates this list with the host of
+  # the DIS Grafana added, since this repository cannot name it and a variant replaces a list of hosts whole. Without it,
+  # the agent reaches no Grafana. Changing the list takes deleting the agent and applying it again.
+  network:
+    mode: mediated
+    allow:
+      # GitHub: git, gh, raw files and release assets. The token is read-only; see accounts.
+      - github.com
+      - "*.github.com"
+      - "*.githubusercontent.com"
+      # The harnesses' model providers.
+      - api.anthropic.com
+      - claude.ai
+      - platform.claude.com
+      - chatgpt.com
+      - "*.chatgpt.com"
+      - api.openai.com
+      - auth.openai.com
+      # Reference docs for queries, Azure and the components DIS runs.
+      - learn.microsoft.com
+      - prometheus.io
+      - grafana.com
+      - kubernetes.io
+      - "*.sigs.k8s.io"
+      - fluxcd.io
+      - opentelemetry.io
+      - www.envoyproxy.io
+      - gateway.envoyproxy.io
+      - linkerd.io
+      - kyverno.io
+      - cert-manager.io
+      - doc.traefik.io
+      - docs.altinn.studio
+      # Helm charts at the version a HelmRepository in gitops-manifests pins. GitHub Pages gives a site's owner no
+      # request logs.
+      - "*.github.io"
+      - charts.jetstack.io
+      - helm.linkerd.io
+      - valkey.io
+      # Registries, to read the digest and labels of the image a manifest pins: GHCR (its blobs are on
+      # *.githubusercontent.com), Microsoft, Docker Hub and Quay. Anonymous pulls only.
+      - ghcr.io
+      - mcr.microsoft.com
+      - "*.data.mcr.microsoft.com"
+      - registry-1.docker.io
+      - auth.docker.io
+      - production.cloudfront.docker.com
+      - hub.docker.com
+      - quay.io
+      - "*.quay.io"
+      # Status pages, to tell an outage at Azure or GitHub from our own.
+      - azure.status.microsoft
+      - www.githubstatus.com
+    deny:
+      - metadata.google.internal
