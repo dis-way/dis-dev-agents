@@ -165,13 +165,27 @@ gh api repos/OWNER/REPO/pulls/NUMBER/reviews \
   --method POST \
   --input review.json
 
+# Add a comment to the pending review of the developer, only when the developer asks.
+gh api graphql -F reviewId=REVIEW_NODE_ID -F path=PATH -F line=LINE -F side=RIGHT -F body=@comment.md \
+  -f query='mutation($reviewId: ID!, $path: String!, $line: Int!, $side: DiffSide!, $body: String!) {
+    addPullRequestReviewThread(input: {pullRequestReviewId: $reviewId, path: $path, line: $line, side: $side, body: $body}) {
+      thread { id }
+    }
+  }'
+
 # Delete a pending review, only when the developer asks.
 gh api repos/OWNER/REPO/pulls/NUMBER/reviews/REVIEW_ID --method DELETE
 ```
 
 `review.json` contains `commit_id`, `body` and `comments`, with `path`, `line` and `side` for each comment.
 
-The implementation pull request contains the final commands in the `review` skill.
+The REST API cannot add a comment to a pending review that exists, so the agent adds to one with the GraphQL mutation.
+It does not change the body of that review, because the body can contain edits of the developer. It gives the lines
+for the body in the session.
+
+The `review` skill contains the final commands. Before the agent creates a review, the script `check-review.py` in the
+skill checks that the review has no `event`, that `commit_id` is the head of the pull request, and that each comment is
+on a line in the diff. GitHub rejects the whole review if one comment is not.
 
 ## Untrusted content
 

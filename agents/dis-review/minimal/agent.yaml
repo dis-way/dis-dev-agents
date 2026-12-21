@@ -1,0 +1,110 @@
+apiVersion: agents.platform/v1alpha1
+kind: Agent
+metadata:
+  name: dis-review
+# The review agent of RFC 0003. It reads pull requests in the DIS repositories and writes its findings as a pending
+# review, which the developer edits and submits.
+spec:
+  sandbox:
+    image:
+      type: reference
+      # Published by .github/workflows/dis-review-image.yml from agents/dis-review/Dockerfile.
+      reference: ghcr.io/dis-way/dis-dev-agents/dis-review-minimal:latest
+    platform:
+      os: linux
+    resources:
+      cpu: "2"
+      memory: "4Gi"
+      rootFilesystem:
+        capacity: "20Gi"
+        mode: direct
+    initSystem: image
+  instructions:
+    - source: ../instructions.md
+    - source: environment.md
+    - source: ../improving.md
+  skills:
+    - source: ../skills/review
+  harnesses:
+    - type: claudeCode
+      auth: mediated
+      default: true
+      # Whichever login you stored, whatever its name. Name one in your variant, such as `login: work`, to keep the
+      # agent on it.
+      login: any
+    # Optional: the agent is created without Codex when the host has no Codex login. Run `agentctl codex login` and the
+    # next convergence installs it.
+    - type: codex
+      auth: mediated
+      login: any
+      optional: true
+  # GITHUB_TOKEN and Git's name and email, from `agentctl github login dis-review --app --client-id CLIENT_ID`, with the
+  # review App, which may read Metadata, Contents, Issues and Actions, and write Pull requests. The token acts as you,
+  # so the pending review is yours to submit. Never sign in with the dis-dev App: its token can push.
+  accounts:
+    - type: github
+      login: dis-review
+  # Only the hosts a review needs, as RFC 0003's Network section explains, and none where anyone can run a server that
+  # logs what it receives, except the Go module proxy, which the RFC accepts. The agent reads private repositories, so
+  # the list limits where an instruction in a pull request can make it send their code. Changing the list takes
+  # deleting the agent and applying it again.
+  network:
+    mode: mediated
+    allow:
+      # GitHub: git, gh, raw files, release assets and the release notes of most dependencies.
+      - github.com
+      - "*.github.com"
+      - "*.githubusercontent.com"
+      # The harnesses' model providers.
+      - api.anthropic.com
+      - claude.ai
+      - platform.claude.com
+      - chatgpt.com
+      - "*.chatgpt.com"
+      - api.openai.com
+      - auth.openai.com
+      # Reference docs for Azure, GitHub Actions and the components DIS runs.
+      - learn.microsoft.com
+      - docs.github.com
+      - prometheus.io
+      - grafana.com
+      - kubernetes.io
+      - "*.sigs.k8s.io"
+      - fluxcd.io
+      - opentelemetry.io
+      - www.envoyproxy.io
+      - gateway.envoyproxy.io
+      - linkerd.io
+      - kyverno.io
+      - cert-manager.io
+      - doc.traefik.io
+      - docs.altinn.studio
+      # Terraform provider and module versions, their docs and upgrade guides.
+      - registry.terraform.io
+      - developer.hashicorp.com
+      # The versions, metadata and readmes of npm packages, for the console UI.
+      - registry.npmjs.org
+      # The versions and docs of Go modules, and Go's release notes. The proxy fetches a module from whatever domain it
+      # names, so it is a way out for data; RFC 0003 accepts that, to check Go dependency updates.
+      - proxy.golang.org
+      - pkg.go.dev
+      - go.dev
+      # Helm charts at the old and new version a HelmRepository in gitops-manifests pins. GitHub Pages gives a site's
+      # owner no request logs.
+      - "*.github.io"
+      - charts.jetstack.io
+      - helm.linkerd.io
+      - valkey.io
+      # Registries, to read the digest and labels of the image a change pins: GHCR (its blobs are on
+      # *.githubusercontent.com), Microsoft, Docker Hub and Quay. Anonymous pulls only.
+      - ghcr.io
+      - mcr.microsoft.com
+      - "*.data.mcr.microsoft.com"
+      - registry-1.docker.io
+      - auth.docker.io
+      - production.cloudfront.docker.com
+      - hub.docker.com
+      - quay.io
+      - "*.quay.io"
+    deny:
+      - metadata.google.internal
