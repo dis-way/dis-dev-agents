@@ -115,4 +115,5 @@ Give it in the session, in this order:
 4. **Probable cause**, and how sure you are: high, medium or low, and what would make you surer.
 5. **Proposed fix:** what to change and where, by repository and path, and how to check it worked, with the query to
    watch. Say that a person or `dis-dev` makes it.
-6. **Not checked:** what you could not see or query, and why, such as a data source the token cannot read.
+6. **Not checked:** what you could not see or query, and why, such as a data source the token cannot read, or a host
+   the network refused, as your instructions describe.

@@ -49,9 +49,18 @@ When Grafana rejects the token with 401, it has expired. Stop and ask the develo
   read; if a write ever succeeds, stop and tell the developer that the agent was signed in with the wrong App.
 - There is no Azure or cluster access, and no `az`, `kubectl` or `kubelogin`. Don't look for a way around that.
 - The network reaches GitHub, the model providers, the DIS Grafana, reference docs, Helm chart repositories, container
-  registries and status pages, and nothing else. You cannot install tools from the internet: say what you would need
-  instead. Pull images and charts only to read their metadata and templates, anonymously, and never send telemetry to
-  any of these hosts, such as in a URL or search.
+  registries and status pages, and nothing else. You cannot install tools from the internet. Pull images and charts
+  only to read their metadata and templates, anonymously, and never send telemetry to any of these hosts, such as in a
+  URL or search.
+- When the network refuses a host you need, don't work around it: no other host, mirror, proxy or service that fetches
+  for you. Tell the developer at once, so they can decide whether to add the host to the allowlist:
+  - the host, and the URL without its query string or anything from the telemetry
+  - what you wanted from it, and what the investigation misses without it
+  - who can put content on it or read its request logs, such as anyone with an account or only its vendor, since the
+    allowlist keeps out hosts where others can receive what the agent sends
+  - a narrower host that would do, rather than a wildcard
+
+  Then carry on with what you can reach. Adding a host takes the developer deleting the agent and applying it again.
 
 ## Telemetry holds personal data
 
