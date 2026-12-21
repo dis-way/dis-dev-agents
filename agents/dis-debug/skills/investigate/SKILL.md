@@ -86,8 +86,8 @@ ContainerLogV2
 **Azure resources:** `amgmcp_query_resource_metric` for a database, Key Vault or storage account behind the service,
 `amgmcp_query_resource_health` and `amgmcp_query_resource_health_events` for Azure's own incidents and maintenance, and
 `amgmcp_query_activity_log` for changes to the resources around the start. These may run as Grafana's own identity,
-which reads every subscription, production included: always scope them to the test environment's subscription or
-resource group, as your instructions say. Don't use `amgmcp_pulse_check` or `amgmcp_query_azure_subscriptions`, which sweep
+which reads every subscription, production included: always scope them to the subscription or resource group of the
+environment you query, as your instructions say. Don't use `amgmcp_pulse_check` or `amgmcp_query_azure_subscriptions`, which sweep
 every subscription they can reach.
 
 When you need to see what a log line says to decide a hypothesis, read the fewest lines you can, and report what you

@@ -51,15 +51,18 @@ spec:
   secrets:
     - environment: GRAFANA_TOKEN
       name: dis-debug-grafana
-  # Only the hosts the agent needs: GitHub and the harnesses' model providers. Your variant restates this list with the
-  # host of the DIS Grafana added, since this repository cannot name it and a variant replaces a list of hosts whole.
-  # Without it, the agent reaches no Grafana. Changing the list takes deleting the agent and applying it again.
+  # Only the hosts a debug session needs, as RFC 0002's Network section explains, and none where anyone can run a server
+  # that logs what it receives, so the agent cannot send telemetry out. Your variant restates this list with the host of
+  # the DIS Grafana added, since this repository cannot name it and a variant replaces a list of hosts whole. Without it,
+  # the agent reaches no Grafana. Changing the list takes deleting the agent and applying it again.
   network:
     mode: mediated
     allow:
+      # GitHub: git, gh, raw files and release assets. The token is read-only; see accounts.
       - github.com
       - "*.github.com"
       - "*.githubusercontent.com"
+      # The harnesses' model providers.
       - api.anthropic.com
       - claude.ai
       - platform.claude.com
@@ -67,5 +70,40 @@ spec:
       - "*.chatgpt.com"
       - api.openai.com
       - auth.openai.com
+      # Reference docs for queries, Azure and the components DIS runs.
+      - learn.microsoft.com
+      - prometheus.io
+      - grafana.com
+      - kubernetes.io
+      - "*.sigs.k8s.io"
+      - fluxcd.io
+      - opentelemetry.io
+      - www.envoyproxy.io
+      - gateway.envoyproxy.io
+      - linkerd.io
+      - kyverno.io
+      - cert-manager.io
+      - doc.traefik.io
+      - docs.altinn.studio
+      # Helm charts at the version a HelmRepository in gitops-manifests pins. GitHub Pages gives a site's owner no
+      # request logs.
+      - "*.github.io"
+      - charts.jetstack.io
+      - helm.linkerd.io
+      - valkey.io
+      # Registries, to read the digest and labels of the image a manifest pins: GHCR (its blobs are on
+      # *.githubusercontent.com), Microsoft, Docker Hub and Quay. Anonymous pulls only.
+      - ghcr.io
+      - mcr.microsoft.com
+      - "*.data.mcr.microsoft.com"
+      - registry-1.docker.io
+      - auth.docker.io
+      - production.cloudfront.docker.com
+      - hub.docker.com
+      - quay.io
+      - "*.quay.io"
+      # Status pages, to tell an outage at Azure or GitHub from our own.
+      - azure.status.microsoft
+      - www.githubstatus.com
     deny:
       - metadata.google.internal

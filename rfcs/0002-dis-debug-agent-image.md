@@ -93,7 +93,7 @@ The agent uses the [MCP server that is part of Azure Managed Grafana](https://le
 - Microsoft maintains the server, and the image does not contain it.
 - Grafana is the only access of the agent to an environment. The agent queries Azure Monitor, Prometheus and Log Analytics through the Grafana data sources.
 - DIS has one Grafana instance. It is connected to the Azure Monitor workspaces of all environments, including production, and its managed identity can read monitoring data in every subscription. There is no Grafana for one environment only.
-- The service account of the agent may only query the data sources of the test environment. See [The first service account: test data only](#the-first-service-account-test-data-only).
+- The service account of the agent may only query the data sources of the non-production environments: the AT environments and tt02. See [The first service account: non-production data only](#the-first-service-account-non-production-data-only).
 - Some tools of the server possibly run as the managed identity of Grafana, and not with the permissions of the token. Then the data source permissions do not limit what these tools can read. The implementation must test this.
 - Neither Claude Code nor Codex expands a variable in the URL of a server. A boot unit in the image writes the server into Claude Code's managed MCP configuration and into `/etc/codex/config.toml`, from `GRAFANA_URL`.
 - The server also has tools that write: `amgmcp_dashboard_update` and `amgmcp_alert_update`. The Viewer role refuses them. The image also blocks them in both harnesses.
@@ -109,14 +109,15 @@ If the AMG server does not have the tools that we need, use [`mcp-grafana`](http
 - A Viewer cannot use Explore by default. The implementation must test that the MCP query tools work with the Viewer role.
 - If they do not, we must agree on the smallest role that works. A role higher than Viewer needs a reason in the pull request that adds it.
 
-## The first service account: test data only
+## The first service account: non-production data only
 
-The first version of the agent reads only the telemetry of the test environment.
+The first version of the agent reads only the telemetry of the non-production environments: the AT environments and tt02.
 
-- The `dis-debug-agent` service account may only query the data sources of the test environment. CI sets these data source permissions, together with the service account.
-- The token cannot query the data sources of other environments, such as production. This control is in Grafana, and not only in the instructions of the agent.
+- The `dis-debug-agent` service account may only query the data sources of these environments. CI sets these data source permissions, together with the service account.
+- The token cannot query the data sources of production.
+- tt02 has real external users. As far as the team knows, it does not have real personal data, but the agent follows the rules for personal data in tt02 as everywhere else. The organization-wide decision must cover tt02. This control is in Grafana, and not only in the instructions of the agent.
 - The implementation must confirm that the DIS Grafana supports data source permissions for a service account, and that the MCP tools respect them. A tool that runs as the managed identity of Grafana can possibly read more. If so, the image blocks that tool, or we find another way to separate the data.
-- More environments get their own decision and their own data source permissions. Production also needs the privacy review.
+- Production gets its own decision and its own data source permissions, and it needs the privacy review.
 
 ## An organization-wide decision about agents that read logs
 
@@ -140,11 +141,27 @@ The token can still reach Grafana's own HTTP API from the sandbox, for example w
 
 The network uses an allowlist. This is different from RFC 0001.
 The agent reads telemetry, so we must limit where the agent can send data.
-The image needs only a small number of hosts:
+The rule for the list: a host is on it when a debug session needs it, and when nobody else can run a server on it that logs what it receives.
+The manifest gives each host with a comment.
 
-- The host of the DIS Grafana
-- `github.com`, `*.github.com` and `*.githubusercontent.com`, which `git` and `gh` use
-- The hosts that the harnesses need to reach the model providers
+| Hosts | What the agent uses them for |
+|---|---|
+| The host of the DIS Grafana | Telemetry, through the MCP server |
+| `github.com`, `*.github.com` and `*.githubusercontent.com` | `git` and `gh`: code, manifests, issues, pull requests and CI runs. The GitHub App only reads. See [GitHub access](#github-access) |
+| The hosts of the model providers | The harnesses |
+| `learn.microsoft.com`, `prometheus.io`, `grafana.com`, `kubernetes.io`, `*.sigs.k8s.io`, `fluxcd.io`, `opentelemetry.io`, `www.envoyproxy.io`, `gateway.envoyproxy.io`, `linkerd.io`, `kyverno.io`, `cert-manager.io`, `doc.traefik.io` and `docs.altinn.studio` | Reference docs for KQL, PromQL, Azure, and the components that DIS runs. A web search runs at the model provider, but the agent must reach a page to read it |
+| `*.github.io`, `charts.jetstack.io`, `helm.linkerd.io` and `valkey.io` | The Helm charts that the `HelmRepository` sources in `gitops-manifests` pin, at the version that runs |
+| `ghcr.io`, `mcr.microsoft.com`, `*.data.mcr.microsoft.com`, `registry-1.docker.io`, `auth.docker.io`, `production.cloudfront.docker.com`, `hub.docker.com`, `quay.io` and `*.quay.io` | The digest and labels of the image that a manifest pins, with anonymous pulls |
+| `azure.status.microsoft` and `www.githubstatus.com` | Outages at Azure or GitHub |
+
+Hosts that are left out:
+
+- `altinncr.azurecr.io`: it needs an Entra token, and the agent has no Entra access.
+- `registry.k8s.io`: it redirects to Google Cloud and Amazon S3 storage, where anyone can host content.
+- `proxy.golang.org`, `sum.golang.org` and `pkg.go.dev`: a request for a module on any domain makes the proxy fetch from that domain, so the agent could send data to any host through them. The image has no Go.
+- `*.grafana.azure.com`, `*.azurewebsites.net`, `*.azurecontainerapps.io` and other wildcards where anyone can run a server.
+- Package registries, such as npm and PyPI: the agent does not install tools during a session.
+- The public endpoints of the environments: Grafana is the only access of the agent to an environment.
 
 This repository is public, so the manifest cannot name the Grafana endpoint, and it does not allow Grafana. The developer's variant gives the list again with the Grafana host, because a variant replaces a list of hosts. The agent can therefore not send data to another Azure Managed Grafana instance.
 
@@ -164,7 +181,7 @@ Logs and traces can contain personal data, such as national identity numbers and
 The agent sends what it reads to the model provider.
 
 - The organization must decide that agents can read logs before the agent is used. See [An organization-wide decision about agents that read logs](#an-organization-wide-decision-about-agents-that-read-logs).
-- The first version reads only the test environment. The data source permissions of the service account enforce this. See [The first service account: test data only](#the-first-service-account-test-data-only).
+- The first version reads only the AT environments and tt02. The data source permissions of the service account enforce this. See [The first service account: non-production data only](#the-first-service-account-non-production-data-only).
 - A privacy review, or a data protection impact assessment (DPIA), must approve the agent before it is used for production. Until then, the agent does not query production, and it does not use tools that read all subscriptions.
 - The agent must not copy log lines or attributes with personal data into its output. It writes a summary, and gives the query and a link to Grafana. A person can open the link with their own access.
 - The agent must not store telemetry in files outside the session.
@@ -199,8 +216,8 @@ The implementation pull request contains the text of the instructions and the sk
 
 1. ~~Find out if agentctl can add a header for a host other than GitHub, and if it can give a read-only GitHub token.~~ It can keep a token on the host for any host. It cannot give a read-only GitHub token.
 2. Get the organization-wide decision about agents that read logs.
-3. In the Terraform that defines the DIS Grafana, let CI make the `dis-debug-agent` service account with the Viewer role, give it permission to query only the data sources of the test environment, and give a group of trusted users permission to make tokens for it.
-4. Test the MCP query tools against the DIS Grafana with a token of the service account. Confirm that the tools cannot read the data sources of other environments, and find out which tools run as the managed identity of Grafana. Record the result in this RFC.
+3. In the Terraform that defines the DIS Grafana, let CI make the `dis-debug-agent` service account with the Viewer role, give it permission to query only the data sources of the AT environments and tt02, and give a group of trusted users permission to make tokens for it.
+4. Test the MCP query tools against the DIS Grafana with a token of the service account. Confirm that the tools cannot read the data sources of production, and find out which tools run as the managed identity of Grafana. Record the result in this RFC.
 5. Write the platform map and the `investigate` skill.
 6. Add the agent definition, the variants and the brief in the [README](../README.md).
 7. Give the image workflow to a developer as a patch.
@@ -212,7 +229,7 @@ The implementation pull request contains the text of the instructions and the sk
 - All requests come from one service account, so the Grafana audit log does not show which developer started the work.
 - A developer must make a new token for each session, and again after 8 hours.
 - Telemetry goes to the model provider. A summary can still contain personal data that the agent did not find.
-- The first version reads only the test environment. It cannot help with incidents in other environments, such as production, which are the most important incidents.
+- The first version reads only the AT environments and tt02. It cannot help with incidents in production, which are the most important incidents.
 - If some MCP tools run as the managed identity of Grafana, the data source permissions do not limit them, and the image must block them.
 - The agent cannot be used before the organization decides that agents can read logs.
 - With the allowlist, the agent cannot install a tool from the internet during a session.
@@ -258,7 +275,8 @@ To resolve during the implementation:
 - Which MCP tools run as the managed identity of Grafana, and what can they read?
 - Does the DIS Grafana support data source permissions for a service account, and do the MCP tools respect them?
 - ~~Can agentctl give a read-only GitHub token?~~ No. The GitHub account in a manifest has no permissions to set. The instructions are the control, together with what the GitHub App may do.
-- Which hosts does the harness need in the allowlist? The manifest lists them. See [Network](#network).
+- ~~Which hosts does the agent need in the allowlist?~~ See [Network](#network). The list is a first guess at what a debug session needs: change it when sessions show that a host is missing or not used.
+- Does tt02 have real personal data in its telemetry?
 - ~~Who makes the Grafana tokens, and how?~~ CI makes the service account and gives a group of trusted users permission to make tokens for it. Which group?
 
 To resolve before production:
