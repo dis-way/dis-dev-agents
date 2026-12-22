@@ -48,7 +48,7 @@ ARG KIND_VERSION=0.33.0
 # kubectl follows the Kubernetes version of kind's default node image, so it is within the supported skew.
 ARG KUBECTL_VERSION=1.37.4
 # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/v(?<version>.+)$
-ARG KUSTOMIZE_VERSION=5.8.1
+ARG KUSTOMIZE_VERSION=5.8.3
 # renovate: datasource=github-releases depName=homeport/dyff extractVersion=^v(?<version>.+)$
 ARG DYFF_VERSION=1.11.2
 # renovate: datasource=github-releases depName=yannh/kubeconform extractVersion=^v(?<version>.+)$
