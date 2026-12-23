@@ -102,18 +102,18 @@ RUN case "${TARGETARCH}" in \
 ARG TERRAFORM_VERSION=1.17.3
 # The version terraform-azurerm-dis-modules' CI pins.
 # renovate: datasource=github-releases depName=terraform-docs/terraform-docs extractVersion=^v(?<version>.+)$
-ARG TERRAFORM_DOCS_VERSION=0.22.0
+ARG TERRAFORM_DOCS_VERSION=0.25.1
 # renovate: datasource=github-releases depName=terraform-linters/tflint extractVersion=^v(?<version>.+)$
 ARG TFLINT_VERSION=0.66.0
 
 RUN case "${TARGETARCH}" in \
         amd64) \
             TERRAFORM_SHA256=c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510; \
-            TERRAFORM_DOCS_SHA256=8ec66616777c66f3e622af4f2853e8ae399f38908ad4b262c9c526dd42501369; \
+            TERRAFORM_DOCS_SHA256=246f1a3211c9dbbed4c4af82b856dbd40acda78816ac8cdb5203c2869b659c76; \
             TFLINT_SHA256=22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e ;; \
         arm64) \
             TERRAFORM_SHA256=f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39e5884a985db; \
-            TERRAFORM_DOCS_SHA256=4feccd471e0595546271bde7aabd275a5c1a5b055d6cd89c2678b38ced1376f6; \
+            TERRAFORM_DOCS_SHA256=a5b4b1ae887138fe1c617fe4e1aea272511d9a7ffc2cf98b0a2aacd87b348b56; \
             TFLINT_SHA256=1105a0a5ddee7cdac7957a3475571a946b839192ea1bc0c722c6c4686001067e ;; \
         *) echo "unsupported target architecture: ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
