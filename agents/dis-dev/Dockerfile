@@ -2,7 +2,7 @@
 # repositories, as RFC 0001 (rfcs/0001-dis-dev-agent-image.md) lists them. Each tool is pinned and its download
 # checked against a checksum. The `# renovate:` comments let Renovate (renovate.json at the repository root) move a
 # version; it does not move the checksums, so a Renovate pull request fails to build until they are updated with it.
-FROM ghcr.io/digdir/agentctl-base:ubuntu-26.04-v0.1.0-preview.15@sha256:dd96a8413e1890b58ae4cde092bfc8b97fcb9e221822fdcb8bb3dc26466be949 AS minimal
+FROM ghcr.io/digdir/agentctl-base:ubuntu-26.04-v0.1.0-preview.16@sha256:8393038e72171f9f5155bc3dca92d2fce16c997c78fc9b32316806108b674ac8 AS minimal
 
 # The base ends as the unprivileged agent user; installing needs root again.
 USER root

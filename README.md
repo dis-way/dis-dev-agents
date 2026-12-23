@@ -98,16 +98,7 @@ usual `nested` size.
 ## Run the agent
 
 This works once CI has published the image from `main`. You need the client ID of the team's GitHub App, and an
-agentctl that can sign in to it. That is any release after `0.1.0-preview.15`. Until there is one, build and install
-agentctl from source:
-
-```sh
-git clone https://github.com/digdir/digdir-agents.git
-cd digdir-agents
-make user-install
-```
-
-This needs a Rust toolchain, and replaces the agentctl you have installed. `make help` lists what each target needs.
+agentctl that can sign in to it: `0.1.0-preview.16` or later.
 
 Then, from this repository:
 

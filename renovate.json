@@ -14,5 +14,17 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*ARG \\S+?=(?<currentValue>\\S+)"
       ]
     }
+  ],
+  "packageRules": [
+    {
+      "description": "The agentctl base image's tags are `ubuntu-<release>-v<agentctl version>`, such as `ubuntu-26.04-v0.1.0-preview.16`, which Docker versioning cannot read. Keep the Ubuntu release, move the agentctl version, previews included, and leave out the `sign-in-*` and `sha-*` tags.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/digdir/agentctl-base"
+      ],
+      "versioning": "regex:^ubuntu-(?<compatibility>\\d+\\.\\d+)-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?<prerelease>[a-z]+\\.\\d+))?$"
+    }
   ]
 }
