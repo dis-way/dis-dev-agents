@@ -102,7 +102,7 @@ RUN case "${TARGETARCH}" in \
 ARG TERRAFORM_VERSION=1.17.3
 # The version terraform-azurerm-dis-modules' CI pins.
 # renovate: datasource=github-releases depName=terraform-docs/terraform-docs extractVersion=^v(?<version>.+)$
-ARG TERRAFORM_DOCS_VERSION=0.22.0
+ARG TERRAFORM_DOCS_VERSION=0.25.1
 # renovate: datasource=github-releases depName=terraform-linters/tflint extractVersion=^v(?<version>.+)$
 ARG TFLINT_VERSION=0.66.0
 
