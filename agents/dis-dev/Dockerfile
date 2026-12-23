@@ -48,7 +48,7 @@ ARG KIND_VERSION=0.33.0
 # kubectl follows the Kubernetes version of kind's default node image, so it is within the supported skew.
 ARG KUBECTL_VERSION=1.37.4
 # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/v(?<version>.+)$
-ARG KUSTOMIZE_VERSION=5.8.1
+ARG KUSTOMIZE_VERSION=5.8.3
 # renovate: datasource=github-releases depName=homeport/dyff extractVersion=^v(?<version>.+)$
 ARG DYFF_VERSION=1.12.0
 # renovate: datasource=github-releases depName=yannh/kubeconform extractVersion=^v(?<version>.+)$
@@ -59,14 +59,14 @@ RUN case "${TARGETARCH}" in \
             KUBEBUILDER_SHA256=539984e58832044f2326b1bb940c1eaf784f1849e65d06d3a4a4a8b5dfac7ca7; \
             KIND_SHA256=aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d; \
             KUBECTL_SHA256=dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8; \
-            KUSTOMIZE_SHA256=029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d; \
+            KUSTOMIZE_SHA256=cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61; \
             DYFF_SHA256=50b43017a7474c2216694d0b5387439488a1d3c2b5eefe1674cd0e5c18bc0316; \
             KUBECONFORM_SHA256=9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 ;; \
         arm64) \
             KUBEBUILDER_SHA256=6833432c8faab62d2ca6b583f32c88b0a3d1b7264562739c202084c996a55845; \
             KIND_SHA256=20022bee6cfcd5086cb7234d218e3454e6090022f2a8f55d1fa7fcf42c3867a2; \
             KUBECTL_SHA256=266da77a984d697e61062c7e37ddfee81b95804913ea7e564a9188a04784d871; \
-            KUSTOMIZE_SHA256=0953ea3e476f66d6ddfcd911d750f5167b9365aa9491b2326398e289fef2c142; \
+            KUSTOMIZE_SHA256=9867b76482cfc6d25b546abc1d2b5a32bd137505aba640649b4b378f64f6d68f; \
             DYFF_SHA256=c9710f57940306abc1e34e2bf1a1ba94e6a92c543cde4e5dfaea169ded06e832; \
             KUBECONFORM_SHA256=1f53fc8e81258197a35e8603054162a5af1de8c5af13746c71ab680d9534ed87 ;; \
         *) echo "unsupported target architecture: ${TARGETARCH}" >&2; exit 1 ;; \
