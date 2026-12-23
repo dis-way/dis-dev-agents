@@ -7,6 +7,17 @@ FROM ghcr.io/digdir/agentctl-base:ubuntu-26.04-v0.1.0-preview.16@sha256:8393038e
 # The base ends as the unprivileged agent user; installing needs root again.
 USER root
 
+# Claude Code, newer than the version the base image pins (the version agentd's adapter is tested with). npm checks the
+# package against the registry's integrity hash. Drop this step once a base image ships this version or a later one.
+# renovate: datasource=npm depName=@anthropic-ai/claude-code
+ARG CLAUDE_CODE_VERSION=2.1.357
+RUN if [ -r /run/agent/tls/ca-bundle.pem ]; then export NODE_EXTRA_CA_CERTS=/run/agent/tls/ca-bundle.pem; fi \
+    && npm install --global --prefix /usr/local --allow-scripts=@anthropic-ai/claude-code \
+        "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+    && scratch="$(mktemp -d)" \
+    && test "$(HOME="${scratch}" TMPDIR="${scratch}" claude --version)" = "${CLAUDE_CODE_VERSION} (Claude Code)" \
+    && rm -rf "${scratch}" "${HOME}/.npm"
+
 # unzip unpacks Terraform, tflint and Bun.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends unzip \
