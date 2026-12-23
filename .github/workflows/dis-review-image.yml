@@ -106,7 +106,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     name: Publish image
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
