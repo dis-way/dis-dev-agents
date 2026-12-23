@@ -134,7 +134,7 @@ RUN case "${TARGETARCH}" in \
     && chown root:root /usr/local/bin/*
 
 # renovate: datasource=github-releases depName=oven-sh/bun extractVersion=^bun-v(?<version>.+)$
-ARG BUN_VERSION=1.4.5
+ARG BUN_VERSION=1.5.0
 # renovate: datasource=github-releases depName=aquasecurity/trivy extractVersion=^v(?<version>.+)$
 ARG TRIVY_VERSION=0.77.0
 # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$
