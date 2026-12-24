@@ -4,7 +4,7 @@
 # telemetry through Grafana and code from GitHub, and changes neither. The `# renovate:` comment lets Renovate
 # (renovate.json at the repository root) move a version; it does not move the checksums, so a Renovate pull request
 # fails to build until they are updated with it.
-FROM ghcr.io/digdir/agentctl-base:ubuntu-26.04-v0.1.0-preview.16@sha256:8393038e72171f9f5155bc3dca92d2fce16c997c78fc9b32316806108b674ac8 AS minimal
+FROM ghcr.io/digdir/agentctl-base:ubuntu-26.04-v0.1.0-preview.17@sha256:77b7e4e1cdacb98e86fe2588ef88e32d13175a64053b80e70e7c50fd0c8fb7c6 AS minimal
 
 # The base ends as the unprivileged agent user; installing needs root again.
 USER root
